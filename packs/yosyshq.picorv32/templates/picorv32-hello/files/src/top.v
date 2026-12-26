@@ -53,7 +53,7 @@ module top #(
     reg        tx_valid = 1'b0;
     wire       tx_ready;
     uart_tx #(.CLK_HZ(CLK_HZ), .BAUD(115200)) uart (
-        .clk(clk), .data(tx_byte), .valid(tx_valid), .ready(tx_ready), .tx(uart_tx)
+        .clk(clk), .rst_n(1'b1), .data(tx_byte), .valid(tx_valid), .ready(tx_ready), .tx(uart_tx)
     );
 
     reg [LED_COUNT-1:0] led_on = 0;
