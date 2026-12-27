@@ -1,5 +1,5 @@
 {
-  "generated" : "2026-12-26T20:52:51Z",
+  "generated" : "2026-12-27T07:39:10Z",
   "name" : "GateLab cores",
   "packages" : [
     {
@@ -858,6 +858,17 @@
       "name" : "PicoRV32 RISC-V CPU",
       "type" : "library",
       "versions" : [
+        {
+          "cores" : [
+            "picorv32"
+          ],
+          "download" : {
+            "sha256" : "f80c235943e80492020bba928ff3725abd2f8877627a38f4a0062107d853f771",
+            "size" : 144747,
+            "url" : "https://richardklingler.github.io/fpgacores/packs/yosyshq.picorv32-1.0.2.fpgapack"
+          },
+          "version" : "1.0.2"
+        },
         {
           "cores" : [
             "picorv32"
