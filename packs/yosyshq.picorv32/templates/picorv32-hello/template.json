@@ -19,5 +19,15 @@
       "description": "Eine RISC-V-CPU mit C-Firmware: schreibt eine Zeile über den UART und zählt auf den LEDs."
     }
   },
-  "minimumLUT4": 2000
+  "minimumLUT4": 2000,
+  "familyClocks": {
+    "trion": [
+      {
+        "name": "cpu_clock",
+        "outputs": [
+          8.333
+        ]
+      }
+    ]
+  }
 }
