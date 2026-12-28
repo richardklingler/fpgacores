@@ -1,0 +1,211 @@
+{
+  "dependencies" : [
+    "chiplet_link_tx"
+  ],
+  "description" : "The receiving end of a die-to-die link: frames from the data wires beside the sender's clock come out as a valid/ready stream on this side's own clock. It finds swapped wires from the training pattern before trusting any data (reversed order can be accepted and turned back), drops a frame with a wrong CRC and says so, pauses the sender when it has no room, and reports whether the link is up. The other end is chiplet_link_tx.",
+  "families" : {
+    "asic" : {
+      "device" : "ihp-sg13g2",
+      "resources" : {
+        "cells" : 4161
+      },
+      "tested" : true
+    },
+    "ecp5" : {
+      "device" : "45k",
+      "fmaxMHz" : 123.8,
+      "resources" : {
+        "TRELLIS_COMB" : 330,
+        "TRELLIS_FF" : 213,
+        "TRELLIS_RAMW" : 8,
+        "VCC" : 1
+      },
+      "tested" : true
+    },
+    "gatemate" : {
+      "device" : "CCGM1A1",
+      "fmaxMHz" : 29.3,
+      "resources" : {
+        "CPE_ADDF" : 10,
+        "CPE_ADDF2" : 88,
+        "CPE_BRIDGE" : 161,
+        "CPE_CPLINES" : 469,
+        "CPE_FF" : 495,
+        "CPE_LT" : 1312,
+        "CPE_MX4" : 4
+      },
+      "tested" : true
+    },
+    "gowin" : {
+      "device" : "GW1NR-LV9QN88PC6/I5",
+      "fmaxMHz" : 48.3,
+      "resources" : {
+        "ALU" : 86,
+        "DFF" : 213,
+        "LUT4" : 399,
+        "MUX2_LUT5" : 52,
+        "MUX2_LUT6" : 18,
+        "MUX2_LUT7" : 7,
+        "MUX2_LUT8" : 2,
+        "RAM16SDP4" : 8
+      },
+      "tested" : true
+    },
+    "ice40" : {
+      "device" : "up5k",
+      "fmaxMHz" : 37.4,
+      "resources" : {
+        "ICESTORM_LC" : 1370,
+        "SB_GB" : 1
+      },
+      "tested" : true
+    },
+    "machxo2" : {
+      "device" : "4000HC",
+      "fmaxMHz" : 40.5,
+      "resources" : {
+        "TRELLIS_COMB" : 581,
+        "TRELLIS_FF" : 213,
+        "TRELLIS_RAMW" : 8
+      },
+      "tested" : true
+    },
+    "xilinx7" : {
+      "device" : "xc7a35t",
+      "fmaxMHz" : 151.8,
+      "resources" : {
+        "CARRY4" : 25,
+        "SLICE_FFX" : 213,
+        "SLICE_LUTX" : 384
+      },
+      "tested" : true
+    }
+  },
+  "id" : "chiplet_link_rx",
+  "keywords" : [
+    "chiplet",
+    "die to die",
+    "link",
+    "deserializer",
+    "stream",
+    "valid ready",
+    "crc",
+    "lanes",
+    "lane reversal",
+    "clock domain crossing",
+    "multi-chip",
+    "partition"
+  ],
+  "licence" : "CC0-1.0",
+  "localized" : {
+    "de" : {
+      "description" : "Das empfangende Ende einer Verbindung von Chip zu Chip: Rahmen von den Datenleitungen neben dem Takt des Senders kommen als valid/ready-Strom im eigenen Takt dieser Seite heraus. Es erkennt vertauschte Leitungen am Trainingsmuster, bevor es Daten vertraut (umgekehrte Reihenfolge kann angenommen und zurückgedreht werden), verwirft einen Rahmen mit falscher CRC und meldet es, hält den Sender an, wenn kein Platz ist, und meldet, ob die Verbindung steht. Das andere Ende ist chiplet_link_tx.",
+      "name" : "Chiplet-Verbindung, Empfänger"
+    }
+  },
+  "name" : "Chiplet link, receiver",
+  "parameters" : [
+    {
+      "default" : 32,
+      "description" : "Bits per word (as the sender's)",
+      "name" : "WIDTH"
+    },
+    {
+      "default" : 4,
+      "description" : "Data wires (as the sender's)",
+      "name" : "LANES"
+    },
+    {
+      "default" : 1,
+      "description" : "1: accept the lanes in reverse order and turn them back",
+      "name" : "REVERSAL"
+    },
+    {
+      "default" : 4,
+      "description" : "2^DEPTH_LOG2 words wait for the stream (3 only with two beats a frame or more)",
+      "name" : "DEPTH_LOG2"
+    },
+    {
+      "default" : 1024,
+      "description" : "clk cycles without the link's clock until link_up falls (more than eight link clocks)",
+      "name" : "TIMEOUT"
+    },
+    {
+      "default" : 0,
+      "description" : "1: sample the link's wires with clk instead of using link_clk as a clock — for ordinary FPGA pins and jumper wires. The link's clock must then be at most clk / 4 (the sender's DIVIDE)",
+      "name" : "OVERSAMPLE"
+    }
+  ],
+  "ports" : [
+    {
+      "description" : "This side's clock (the stream and the status)",
+      "dir" : "in",
+      "name" : "clk"
+    },
+    {
+      "description" : "Reset, active low, synchronous to clk (tie to 1 on an FPGA)",
+      "dir" : "in",
+      "name" : "rst_n"
+    },
+    {
+      "description" : "The word received, valid with m_valid",
+      "dir" : "out",
+      "name" : "m_data",
+      "width" : 32
+    },
+    {
+      "description" : "m_data is a word",
+      "dir" : "out",
+      "name" : "m_valid"
+    },
+    {
+      "description" : "The word is taken when m_valid and m_ready are both high",
+      "dir" : "in",
+      "name" : "m_ready"
+    },
+    {
+      "description" : "The lanes are known and the link's clock is running",
+      "dir" : "out",
+      "name" : "link_up"
+    },
+    {
+      "description" : "The lanes arrive out of order (wires swapped) or the training pattern can't be read (a wire loose or stuck): nothing is accepted",
+      "dir" : "out",
+      "name" : "lane_error"
+    },
+    {
+      "description" : "The lanes arrive in reverse order and are turned back",
+      "dir" : "out",
+      "name" : "reversed"
+    },
+    {
+      "description" : "One-cycle pulse: a frame was dropped (CRC, lanes unknown, no room)",
+      "dir" : "out",
+      "name" : "error"
+    },
+    {
+      "description" : "From the sender: the link's clock",
+      "dir" : "in",
+      "name" : "link_clk"
+    },
+    {
+      "description" : "From the sender: high for the beats of a frame",
+      "dir" : "in",
+      "name" : "link_valid"
+    },
+    {
+      "description" : "From the sender: the data wires (lanes), taken where link_clk rises",
+      "dir" : "in",
+      "name" : "link_data",
+      "width" : 4
+    },
+    {
+      "description" : "To the sender: send (the lanes are known, there is room)",
+      "dir" : "out",
+      "name" : "link_ready"
+    }
+  ],
+  "schema" : 1,
+  "top" : "chiplet_link_rx",
+  "version" : "1.0.0"
+}

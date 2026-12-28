@@ -1,0 +1,171 @@
+{
+  "description" : "The sending end of a die-to-die link: a valid/ready stream of words goes out over 1 to WIDTH + 8 data wires beside a forwarded clock, each word with a CRC, and a training pattern between words tells the receiver which wire is which. Between two chips in a package, two FPGA boards, or two halves of a design that will become two chips. The other end is chiplet_link_rx.",
+  "families" : {
+    "asic" : {
+      "device" : "ihp-sg13g2",
+      "resources" : {
+        "cells" : 577
+      },
+      "tested" : true
+    },
+    "ecp5" : {
+      "device" : "45k",
+      "fmaxMHz" : 161.3,
+      "resources" : {
+        "TRELLIS_COMB" : 148,
+        "TRELLIS_FF" : 91,
+        "VCC" : 1
+      },
+      "tested" : true
+    },
+    "gatemate" : {
+      "device" : "CCGM1A1",
+      "fmaxMHz" : 53,
+      "resources" : {
+        "CPE_ADDF" : 1,
+        "CPE_ADDF2" : 8,
+        "CPE_BRIDGE" : 23,
+        "CPE_CPLINES" : 66,
+        "CPE_FF" : 120,
+        "CPE_LT" : 210
+      },
+      "tested" : true
+    },
+    "gowin" : {
+      "device" : "GW1NR-LV9QN88PC6/I5",
+      "fmaxMHz" : 85.9,
+      "resources" : {
+        "ALU" : 20,
+        "DFF" : 91,
+        "LUT4" : 242,
+        "MUX2_LUT5" : 61,
+        "MUX2_LUT6" : 26,
+        "MUX2_LUT7" : 8,
+        "MUX2_LUT8" : 1
+      },
+      "tested" : true
+    },
+    "ice40" : {
+      "device" : "up5k",
+      "fmaxMHz" : 49.7,
+      "resources" : {
+        "ICESTORM_LC" : 174
+      },
+      "tested" : true
+    },
+    "machxo2" : {
+      "device" : "4000HC",
+      "fmaxMHz" : 91.1,
+      "resources" : {
+        "TRELLIS_COMB" : 129,
+        "TRELLIS_FF" : 91
+      },
+      "tested" : true
+    },
+    "xilinx7" : {
+      "device" : "xc7a35t",
+      "fmaxMHz" : 282,
+      "resources" : {
+        "CARRY4" : 4,
+        "SLICE_FFX" : 88,
+        "SLICE_LUTX" : 130
+      },
+      "tested" : true
+    }
+  },
+  "id" : "chiplet_link_tx",
+  "keywords" : [
+    "chiplet",
+    "die to die",
+    "link",
+    "serializer",
+    "stream",
+    "valid ready",
+    "crc",
+    "lanes",
+    "multi-chip",
+    "partition"
+  ],
+  "licence" : "CC0-1.0",
+  "localized" : {
+    "de" : {
+      "description" : "Das sendende Ende einer Verbindung von Chip zu Chip: ein valid/ready-Strom von Wörtern geht über 1 bis WIDTH + 8 Datenleitungen neben einem mitgeführten Takt hinaus, jedes Wort mit CRC, und ein Trainingsmuster zwischen den Wörtern sagt dem Empfänger, welche Leitung welche ist. Zwischen zwei Chips in einem Gehäuse, zwei FPGA-Boards oder zwei Hälften eines Entwurfs, aus denen zwei Chips werden. Das andere Ende ist chiplet_link_rx.",
+      "name" : "Chiplet-Verbindung, Sender"
+    }
+  },
+  "name" : "Chiplet link, sender",
+  "parameters" : [
+    {
+      "default" : 32,
+      "description" : "Bits per word",
+      "name" : "WIDTH"
+    },
+    {
+      "default" : 4,
+      "description" : "Data wires (1 … WIDTH + 8): fewer wires, more beats a word",
+      "name" : "LANES"
+    },
+    {
+      "default" : 256,
+      "description" : "A training pattern at least every so many frames, so wires swapped or loose under way are found",
+      "name" : "RETRAIN"
+    },
+    {
+      "default" : 1,
+      "description" : "The link's clock is clk / (2 × DIVIDE): slower for jumper wires or a cable",
+      "name" : "DIVIDE"
+    }
+  ],
+  "ports" : [
+    {
+      "description" : "Clock",
+      "dir" : "in",
+      "name" : "clk"
+    },
+    {
+      "description" : "Reset, active low, synchronous (tie to 1 on an FPGA)",
+      "dir" : "in",
+      "name" : "rst_n"
+    },
+    {
+      "description" : "The word to send",
+      "dir" : "in",
+      "name" : "s_data",
+      "width" : 32
+    },
+    {
+      "description" : "s_data is a word",
+      "dir" : "in",
+      "name" : "s_valid"
+    },
+    {
+      "description" : "The word is taken when s_valid and s_ready are both high",
+      "dir" : "out",
+      "name" : "s_ready"
+    },
+    {
+      "description" : "To the receiver: the link's clock, clk / 2, always running",
+      "dir" : "out",
+      "name" : "link_clk"
+    },
+    {
+      "description" : "To the receiver: high for the beats of a frame",
+      "dir" : "out",
+      "name" : "link_valid"
+    },
+    {
+      "description" : "To the receiver: the data wires (lanes), changing where link_clk falls",
+      "dir" : "out",
+      "name" : "link_data",
+      "width" : 4
+    },
+    {
+      "description" : "From the receiver: it knows the lanes and has room",
+      "dir" : "in",
+      "name" : "link_ready"
+    }
+  ],
+  "schema" : 1,
+  "top" : "chiplet_link_tx",
+  "version" : "1.0.0"
+}
