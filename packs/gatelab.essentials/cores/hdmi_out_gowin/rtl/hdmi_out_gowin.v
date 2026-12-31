@@ -8,7 +8,7 @@
 // (GateLab's Add Clock makes that pair; 720p60 and 1080p30: 371.25 and 74.25 MHz from 27).
 // `reset` is synchronous to `pixel_clk`: hold it until the PLL has locked.
 //
-// Pins: each lane a true-LVDS pair, P on the pair's A site and N on its B site, each constrained
+// Pins: each lane a true-LVDS pair (or an emulated one, see the output stage), P on the pair's A site and N on its B site, each constrained
 // on its own IO_LOC line (nextpnr reads no "P,N" form). Bits go out from bit 0 (D0). Simulation
 // (no SYNTHESIS) sends the same bits from a behavioural model on both edges of `serial_clk`.
 
@@ -94,7 +94,13 @@ module hdmi_out_lane (
         .D5(word[5]), .D6(word[6]), .D7(word[7]), .D8(word[8]), .D9(word[9]),
         .FCLK(serial_clk), .PCLK(pixel_clk), .RESET(reset), .Q(serial)
     );
+    // A true-LVDS pair, or (GATELAB_GOWIN_ELVDS, which GateLab defines when the constraints give a
+    // pair an emulated standard such as LVCMOS33D: the Tang Nano 9K) two complementary outputs.
+`ifdef GATELAB_GOWIN_ELVDS
+    ELVDS_OBUF u_out (.I(serial), .O(out_p), .OB(out_n));
+`else
     TLVDS_OBUF u_out (.I(serial), .O(out_p), .OB(out_n));
+`endif
 `else
     // The word of each pixel clock goes out during the next one, a bit per edge of serial_clk
     // from bit 0 (a counter of serial edges, back at 0 on every rising pixel_clk edge).
