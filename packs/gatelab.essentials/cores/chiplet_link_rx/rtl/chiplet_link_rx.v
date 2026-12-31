@@ -21,6 +21,9 @@
 //
 // Between FPGA boards over ordinary pins, OVERSAMPLE 1 samples the wires with clk instead of
 // clocking this side with link_clk (the link at clk / 4 or slower: the sender's DIVIDE).
+// OVERSAMPLE 2 or more is a glitch filter on top: a wire's value changes only after that many equal
+// samples in a row. Over jumper wires a fast clk sees the ringing on an edge of the link's clock as
+// a second edge (found between two boards at 100 MHz; three samples ended it).
 module chiplet_link_rx #(
     parameter WIDTH      = 32,
     parameter LANES      = 4,
@@ -30,6 +33,8 @@ module chiplet_link_rx #(
     // 1: the link's wires are sampled with clk instead of clocking this side with link_clk. For a link
     // over ordinary FPGA pins and jumper wires, where a clock from a pin can't be trusted as a clock.
     // The link's clock must then be at most a quarter of clk (the sender's DIVIDE 2 or more).
+    // 2 or more: the same, and a wire changes its value only after this many equal samples in a row
+    // (a glitch filter). The link's clock is then at most clk / (2 * (OVERSAMPLE + 1)).
     parameter OVERSAMPLE = 0
 ) (
     input  wire             clk,
@@ -77,7 +82,59 @@ module chiplet_link_rx #(
     // change where the link's clock falls, half a period away.
     wire             lclk, beat, valid_w;
     wire [LANES-1:0] data_w;
-    generate if (OVERSAMPLE != 0) begin : g_oversample
+    generate if (OVERSAMPLE > 1) begin : g_filtered
+        // Two flip-flops against metastability, then the last OVERSAMPLE samples of every wire: all
+        // ones set its filtered value, all zeros clear it. Clock, valid and data get the same delay.
+        localparam N = OVERSAMPLE;
+        reg [1:0]                 clk_m = 2'b00, valid_m = 2'b00;
+        reg [LANES-1:0]           data_m1 = {LANES{1'b0}}, data_m2 = {LANES{1'b0}};
+        reg [N-2:0]               clk_h = {(N-1){1'b0}}, valid_h = {(N-1){1'b0}};
+        reg                       clk_f = 1'b0, clk_fp = 1'b0, valid_f = 1'b0;
+        reg [LANES-1:0]           data_f = {LANES{1'b0}};
+        wire [N-1:0]              clk_run = {clk_h, clk_m[1]};
+        wire [N-1:0]              valid_run = {valid_h, valid_m[1]};
+        genvar g;
+        for (g = 0; g < LANES; g = g + 1) begin : g_lane
+            reg [N-2:0]  h = {(N-1){1'b0}};
+            wire [N-1:0] run = {h, data_m2[g]};
+            always @(posedge clk) begin
+                if (!rst_n) begin
+                    h <= {(N-1){1'b0}};
+                    data_f[g] <= 1'b0;
+                end else begin
+                    h <= run[N-2:0];
+                    if (&run) data_f[g] <= 1'b1; else if (~|run) data_f[g] <= 1'b0;
+                end
+            end
+        end
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                clk_m <= 2'b00;
+                valid_m <= 2'b00;
+                data_m1 <= {LANES{1'b0}};
+                data_m2 <= {LANES{1'b0}};
+                clk_h <= {(N-1){1'b0}};
+                valid_h <= {(N-1){1'b0}};
+                clk_f <= 1'b0;
+                clk_fp <= 1'b0;
+                valid_f <= 1'b0;
+            end else begin
+                clk_m <= {clk_m[0], link_clk};
+                valid_m <= {valid_m[0], link_valid};
+                data_m1 <= link_data;
+                data_m2 <= data_m1;
+                clk_h <= clk_run[N-2:0];
+                valid_h <= valid_run[N-2:0];
+                if (&clk_run) clk_f <= 1'b1; else if (~|clk_run) clk_f <= 1'b0;
+                if (&valid_run) valid_f <= 1'b1; else if (~|valid_run) valid_f <= 1'b0;
+                clk_fp <= clk_f;
+            end
+        end
+        assign lclk = clk;
+        assign beat = clk_f && !clk_fp;
+        assign valid_w = valid_f;
+        assign data_w = data_f;
+    end else if (OVERSAMPLE != 0) begin : g_oversample
         reg [2:0]       clk_s = 3'b000;
         reg [1:0]       valid_s = 2'b00;
         reg [LANES-1:0] data_s1 = {LANES{1'b0}}, data_s2 = {LANES{1'b0}};

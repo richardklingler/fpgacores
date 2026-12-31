@@ -38,3 +38,9 @@ clock of the design: constrain it at the sender's `clk` / 2, and bring it in on 
 link's wires with `clk` and never uses `link_clk` as a clock — no second clock to constrain, no clock on a pin that
 isn't a clock pin. The link must be slow enough for that: at most `clk` / 4, so give the sender a `DIVIDE` of 2 or
 more (and one that the wires carry; 1–2 MHz is safe for jumper wires).
+
+A fast `clk` sees more than the link sends: over a jumper wire the ringing on an edge of the link's clock can read
+as a second edge, and frames fail their CRC (seen between two boards with the receiver at 100 MHz; the one at 27 MHz
+saw nothing). `OVERSAMPLE` 2 or more adds a glitch filter: a wire's value changes only after that many equal
+samples in a row. 3 is a good value where `clk` is 50 MHz or more; the link's clock must then be at most
+`clk` / (2 × (`OVERSAMPLE` + 1)), so `clk` / 8 for 3.

@@ -12,6 +12,9 @@
 //           words wait in the FIFO: afterwards the FIFO must be empty and the link down
 //         8 lanes 0 and 1 swapped while words flow · 9 the last lane stuck low while words flow
 //         10 the last lane stuck high while words flow
+//         11 ringing on the clock wire: after each of its edges it bounces back for one of the
+//            receiver's clocks (what a fast board sees on a jumper wire), and a short glitch on
+//            valid and the last lane where the receiver takes them
 module chiplet_link_case #(
     parameter WIDTH = 32,
     parameter LANES = 4,
@@ -77,9 +80,19 @@ module chiplet_link_case #(
         if (FAULT == 9 && late) w_data[LANES - 1] = 1'b0;
         if (FAULT == 10 && late) w_data[LANES - 1] = 1'b1;
     end
-    wire #1 w_clk = clock_dead ? 1'b0 : t_clk;
-    wire #1 w_valid = t_valid;
-    wire [LANES-1:0] #1 w_bits = w_data;
+    reg              ring = 0;
+    always @(t_clk) if (FAULT == 11) begin
+        #(2.6 * RX_HALF) ring = 1;
+        #(2.0 * RX_HALF) ring = 0;
+    end
+    reg              spike = 0;
+    always @(posedge t_clk) if (FAULT == 11) begin
+        #(7.2 * RX_HALF) spike = 1;
+        #(3.6 * RX_HALF) spike = 0;
+    end
+    wire #1 w_clk = clock_dead ? 1'b0 : t_clk ^ ring;
+    wire #1 w_valid = t_valid ^ spike;
+    wire [LANES-1:0] #1 w_bits = w_data ^ {spike, {(LANES-1){1'b0}}};
 
     wire [WIDTH-1:0] m_data;
     wire             m_valid, error;
@@ -213,6 +226,15 @@ module chiplet_link_rx_tb;
     `CASE(over_dying, .OVERSAMPLE(1) `COMMA .DIVIDE(2) `COMMA .RX_HALF(4.7) `COMMA .FAULT(6))
     `CASE(over_asleep, .OVERSAMPLE(1) `COMMA .DIVIDE(2) `COMMA .RX_HALF(4.7) `COMMA .FAULT(7))
     `CASE(over_late_low, .OVERSAMPLE(1) `COMMA .DIVIDE(2) `COMMA .RX_HALF(4.7) `COMMA .LANES(2) `COMMA .REVERSAL(0) `COMMA .FAULT(9) `COMMA .RETRAIN(16) `COMMA .WORDS(100000))
+    // A glitch filter: a wire changes only after 2 or 3 equal samples (4.3, 3.0 and 8.5 clocks a half beat).
+    `CASE(filt, .OVERSAMPLE(3) `COMMA .DIVIDE(2) `COMMA .RX_HALF(2.3))
+    `CASE(filt_two, .OVERSAMPLE(2) `COMMA .DIVIDE(2) `COMMA .RX_HALF(3.3) `COMMA .LANES(2))
+    `CASE(filt_taker, .OVERSAMPLE(3) `COMMA .DIVIDE(2) `COMMA .RX_HALF(2.3) `COMMA .TAKE_EVERY(37) `COMMA .DEPTH_LOG2(3))
+    `CASE(filt_swapped, .OVERSAMPLE(3) `COMMA .DIVIDE(2) `COMMA .RX_HALF(2.3) `COMMA .FAULT(1))
+    `CASE(filt_bit_error, .OVERSAMPLE(3) `COMMA .DIVIDE(2) `COMMA .RX_HALF(2.3) `COMMA .FAULT(3))
+    `CASE(filt_dying, .OVERSAMPLE(3) `COMMA .DIVIDE(2) `COMMA .RX_HALF(2.3) `COMMA .FAULT(6))
+    `CASE(ring_plain, .OVERSAMPLE(1) `COMMA .DIVIDE(8) `COMMA .RX_HALF(4.7) `COMMA .FAULT(11))
+    `CASE(ring_filt, .OVERSAMPLE(3) `COMMA .DIVIDE(8) `COMMA .RX_HALF(4.7) `COMMA .FAULT(11))
 
     initial begin
         $dumpfile("chiplet_link_rx_tb.vcd");
@@ -222,7 +244,9 @@ module chiplet_link_rx_tb;
               && swapped_done && bit_error_done && no_waiting_done && dead_clock_done && dying_clock_done
               && reset_asleep_done && retrain_often_done && late_swap_done && late_low_done && late_high_done
               && over_done && over_slow_done && over_tight_done && over_taker_done && over_swapped_done
-              && over_bit_error_done && over_dying_done && over_asleep_done && over_late_low_done);
+              && over_bit_error_done && over_dying_done && over_asleep_done && over_late_low_done
+              && filt_done && filt_two_done && filt_taker_done && filt_swapped_done && filt_bit_error_done
+              && filt_dying_done && ring_plain_done && ring_filt_done);
         //     case            name                     words errors up bad reversed
         `CHECK(plain,          "four lanes",              120,  0, 1, 0, 0)
         `CHECK(one_lane,       "one lane",                120,  0, 1, 0, 0)
@@ -254,6 +278,18 @@ module chiplet_link_rx_tb;
         `CHECK(over_dying,     "sampled, the clock stops", -1, -1, 0, 0, 0)
         `CHECK(over_asleep,    "sampled, sender asleep",   -1, -1, 0, 0, 0)
         `CHECK(over_late_low,  "sampled, a lane stuck low", -1, -1, 0, 1, 0)
+        `CHECK(filt,           "filtered, 3 samples",     120,  0, 1, 0, 0)
+        `CHECK(filt_two,       "filtered, 2 samples",     120,  0, 1, 0, 0)
+        `CHECK(filt_taker,     "filtered, slow consumer", 120,  0, 1, 0, 0)
+        `CHECK(filt_swapped,   "filtered, lanes swapped",   0,  0, 0, 1, 0)
+        `CHECK(filt_bit_error, "filtered, a flipped bit", 119,  1, 1, 0, 0)
+        `CHECK(filt_dying,     "filtered, clock stops",    -1, -1, 0, 0, 0)
+        `CHECK(ring_filt,      "ringing, filtered",       120,  0, 1, 0, 0)
+        // The same ringing must trouble a receiver without the filter, or the case above proves nothing.
+        if (ring_plain_got == 120 && ring_plain_errors == 0) begin
+            $display("FAIL: ringing, unfiltered: all 120 words arrived without an error");
+            failures = failures + 1;
+        end
         if (over_late_low_got > 50) begin
             $display("FAIL: sampled, a lane stuck low: went on for %0d words", over_late_low_got);
             failures = failures + 1;
